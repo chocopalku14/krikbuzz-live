@@ -1,18 +1,58 @@
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
+const http = require('http');
 const express = require('express');
 const path = require('path');
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+const User = require('./models/User');
+const authRoutes = require('./routes/auth');
+const matchRoutes = require('./routes/matches');
+const { attachWs } = require('./ws');
+const sim = require('./simulator');
 
 const app = express();
 app.use(express.json());
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
-
-// unknown API routes return 404
+app.use('/api/auth', authRoutes);
+app.use('/api/matches', matchRoutes);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
-// serve the built React app
 const dist = path.join(__dirname, '../client/dist');
 app.use(express.static(dist));
 app.use((req, res) => res.sendFile(path.join(dist, 'index.html')));
 
+// errors (including bad JSON) always come back as JSON
+app.use((err, req, res, next) => {
+  const status = err.status || err.statusCode || 500;
+  if (status >= 500) console.error(err);
+  res.status(status).json({ error: status >= 500 ? 'Server error' : 'Bad request' });
+});
+
+async function seedAdmin() {
+  const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) return;
+  const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 10);
+  await User.findOneAndUpdate(
+    { email: ADMIN_EMAIL.toLowerCase() },
+    { email: ADMIN_EMAIL.toLowerCase(), name: 'Admin', passwordHash, role: 'admin' },
+    { upsert: true, returnDocument: 'after' }
+  );
+  console.log('Admin ready');
+}
+
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on ${PORT}`));
+
+mongoose.connect(process.env.MONGODB_URI)
+  .then(async () => {
+    console.log('MongoDB connected');
+    await seedAdmin();
+    const server = http.createServer(app);
+    const { broadcast } = attachWs(server);
+    await sim.start(broadcast);
+    server.listen(PORT, () => console.log(`Server running on ${PORT}`));
+  })
+  .catch((err) => {
+    console.error('Startup failed:', err.message);
+    process.exit(1);
+  });
