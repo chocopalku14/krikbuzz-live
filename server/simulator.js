@@ -1,4 +1,6 @@
 const Ball = require('./models/Ball');
+const predictions = require('./services/predictions');
+const commentary = require('./services/commentary');
 
 const MATCH_ID = 'demo';
 const TEAMS = ['Krik XI', 'Buzz XI'];
@@ -14,6 +16,7 @@ const SQUADS = {
 let seq = 0;
 let state = null;
 let broadcast = () => {};
+let emit = () => {};
 let busy = false;
 
 function newGame(gameNo) {
@@ -40,7 +43,7 @@ async function emitBall() {
   const battingTeam = TEAMS[s.innings - 1];
   const bowlingTeam = TEAMS[s.innings === 1 ? 1 : 0];
   const o = randomOutcome();
-  const legal = !o.extra; // wides and no-balls are not legal balls
+  const legal = !o.extra;
   const over = Math.floor(s.legalBalls / 6) + 1;
   const extraRuns = o.extra ? 1 : 0;
   const total = o.runs + extraRuns;
@@ -79,12 +82,10 @@ async function emitBall() {
     },
   });
 
-  // batters change ends / new batter comes in
   if (o.wicket) s.striker = Math.max(s.striker, s.nonStriker) + 1;
   else if (o.runs % 2 === 1) [s.striker, s.nonStriker] = [s.nonStriker, s.striker];
   if (legal && s.legalBalls % 6 === 0) [s.striker, s.nonStriker] = [s.nonStriker, s.striker];
 
-  // innings over?
   if (s.legalBalls >= MAX_OVERS * 6 || s.wickets >= MAX_WICKETS) {
     state = s.innings === 1 ? { ...newGame(s.gameNo), innings: 2 } : newGame(s.gameNo + 1);
   }
@@ -98,15 +99,19 @@ async function tick() {
   busy = true;
   try {
     const ball = await emitBall();
-    broadcast(MATCH_ID, ball);
+    broadcast(MATCH_ID, ball); // 1) the live feed always goes out first
+    // 2) these run in the background and can never block or break the feed
+    predictions.onBall(ball, emit).catch((e) => console.error('scoring error:', e.message));
+    commentary.generate(ball, emit).catch((e) => console.error('commentary error:', e.message));
     return ball;
   } finally {
     busy = false;
   }
 }
 
-async function start(broadcastFn) {
+async function start(broadcastFn, emitFn) {
   broadcast = broadcastFn;
+  emit = emitFn || (() => {});
   const last = await Ball.findOne({ matchId: MATCH_ID }).sort({ seq: -1 }).lean();
   seq = last ? last.seq : 0; // seq keeps increasing across restarts
   state = newGame(last ? last.gameNo + 1 : 1);
@@ -118,4 +123,9 @@ function restart() {
   state = newGame(state.gameNo + 1);
 }
 
-module.exports = { start, tick, restart, MATCH_ID, TEAMS, MAX_OVERS };
+function getState() {
+  if (!state) return { gameNo: 0, innings: 1, legalBalls: 0 };
+  return { gameNo: state.gameNo, innings: state.innings, legalBalls: state.legalBalls };
+}
+
+module.exports = { start, tick, restart, getState, MATCH_ID, TEAMS, MAX_OVERS };

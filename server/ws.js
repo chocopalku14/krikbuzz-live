@@ -20,6 +20,16 @@ function broadcast(matchId, ball) {
   }
 }
 
+// other events: chat, commentary, over_scored
+function broadcastEvent(matchId, payload) {
+  const room = rooms.get(matchId);
+  if (!room) return;
+  const msg = JSON.stringify(payload);
+  for (const client of room) {
+    if (!client.buffering && client.ws.readyState === 1) client.ws.send(msg);
+  }
+}
+
 function attachWs(server) {
   const wss = new WebSocketServer({ server, path: '/ws' });
 
@@ -65,7 +75,7 @@ function attachWs(server) {
     });
   }, 25000);
 
-  return { broadcast };
+  return { broadcast, broadcastEvent };
 }
 
 module.exports = { attachWs };

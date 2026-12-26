@@ -7,15 +7,23 @@ const bcrypt = require('bcryptjs');
 const User = require('./models/User');
 const authRoutes = require('./routes/auth');
 const matchRoutes = require('./routes/matches');
+const predictionRoutes = require('./routes/predictions');
+const chatRoutes = require('./routes/chat');
+const askRoutes = require('./routes/ask');
+const events = require('./events');
 const { attachWs } = require('./ws');
 const sim = require('./simulator');
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json());
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/matches', matchRoutes);
+app.use('/api/matches', predictionRoutes);
+app.use('/api/matches', chatRoutes);
+app.use('/api/matches', askRoutes);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 const dist = path.join(__dirname, '../client/dist');
@@ -48,8 +56,9 @@ mongoose.connect(process.env.MONGODB_URI)
     console.log('MongoDB connected');
     await seedAdmin();
     const server = http.createServer(app);
-    const { broadcast } = attachWs(server);
-    await sim.start(broadcast);
+    const { broadcast, broadcastEvent } = attachWs(server);
+    events.set(broadcastEvent);
+    await sim.start(broadcast, broadcastEvent);
     server.listen(PORT, () => console.log(`Server running on ${PORT}`));
   })
   .catch((err) => {
