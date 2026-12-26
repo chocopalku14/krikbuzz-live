@@ -9,7 +9,7 @@ over predictions, leaderboard, moderated fan chat, AI commentary and "Ask the ma
 ## Test logins
 | Role | Email | Password |
 |---|---|---|
-| Admin | admin@krikbuzz.test | YOUR_RENDER_ADMIN_PASSWORD |
+| Admin | admin@krikbuzz.test | Krikbuzz@123 |
 | Fan | create one with the Sign up form | |
 
 ## Run locally
@@ -18,7 +18,7 @@ over predictions, leaderboard, moderated fan chat, AI commentary and "Ask the ma
 3. From the main folder: `node server/index.js`, then open http://localhost:5000
 
 ## Tests
-Start the server, then `cd server && npm test`. Load test: `node tests/load.js`.
+Start the server, then `cd server && npm test`. Load test with 50 clients: `node tests/load.js`.
 
 ## Feature status
 | Item | Status |
@@ -28,7 +28,7 @@ Start the server, then `cd server && npm test`. Load test: `node tests/load.js`.
 | M3 Realtime with reconnect replay | Done |
 | M4 Predictions and leaderboard | Done |
 | M5 Fan chat, rate limit, moderation | Done |
-| M6 AI commentary and Ask the match | Done (commentary falls back to templates when the AI is unavailable) |
+| M6 AI commentary and Ask the match | Done. With an LLM key set the AI writes some commentary and checks chat messages; without one, templates and a local filter are used |
 | M7 Responsive UI, states, accessibility | Done (basics) |
 | G1 Redis, 2 instances | Not done |
 | G2 Innings summary | Not done |
