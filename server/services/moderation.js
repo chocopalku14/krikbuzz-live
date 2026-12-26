@@ -4,8 +4,12 @@ const llm = require('./llm');
 const STEMS = [
   'fuck', 'shit', 'bitch', 'bastard', 'asshole', 'idiot', 'moron', 'retard',
   'madarchod', 'bhenchod', 'chutiya', 'gandu', 'harami',
+  'worthless', 'scumbag', 'dumbass', 'jackass', 'loser',
 ];
-const PHRASES = ['kill yourself', 'go die', 'i will kill'];
+const PHRASES = [
+  'kill yourself', 'go die', 'i will kill', 'hope you die', 'you should die',
+  'piece of garbage', 'piece of trash', 'piece of crap',
+];
 
 function normalize(text) {
   return text.toLowerCase()
@@ -25,12 +29,19 @@ const SYSTEM = 'You moderate a live chat for cricket fans. Block abuse, insults 
 async function moderate(text) {
   if (!localCheck(text)) return { allowed: false, by: 'filter' };
   try {
-    const verdict = await llm.chat(
+    const raw = await llm.chat(
       [{ role: 'system', content: SYSTEM }, { role: 'user', content: `Message: """${text}"""` }],
-      { maxTokens: 300, timeoutMs: 4000 }
+      { maxTokens: 1000, timeoutMs: 8000 }
     );
-    if (/^\s*BLOCK/i.test(verdict)) return { allowed: false, by: 'ai' };
-    return { allowed: true, by: 'ai' };
+    console.log(`moderation: AI said ${JSON.stringify(raw.slice(0, 40))}`);
+    const match = raw.match(/\b(ALLOW|BLOCK)\b/i);
+    if (!match) {
+      console.warn('moderation: no clear verdict from the AI, using the local filter only');
+      return { allowed: true, by: 'filter-only' };
+    }
+    return match[1].toUpperCase() === 'BLOCK'
+      ? { allowed: false, by: 'ai' }
+      : { allowed: true, by: 'ai' };
   } catch (err) {
     // AI unavailable: the local filter already passed, so we let the message through
     console.warn('moderation AI unavailable:', err.message);

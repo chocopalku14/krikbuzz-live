@@ -6,6 +6,7 @@ test('local filter blocks obvious abuse, even with symbols', () => {
   assert.equal(localCheck('you are an idiot'), false);
   assert.equal(localCheck('y0u are an 1d10t'), false);
   assert.equal(localCheck('go die'), false);
+  assert.equal(localCheck('you are a worthless piece of garbage'), false);
 });
 
 test('local filter allows normal cricket talk', () => {
