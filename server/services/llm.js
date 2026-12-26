@@ -11,7 +11,7 @@ async function chat(messages, { maxTokens = 600, timeoutMs = 6000 } = {}) {
     body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature: 0.2 }),
     signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!res.ok) throw new Error(`LLM request failed: ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`LLM request failed: ${res.status}`), { status: res.status });
   const data = await res.json();
   return (data.choices?.[0]?.message?.content || '').trim();
 }

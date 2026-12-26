@@ -27,7 +27,11 @@ app.use('/api/matches', askRoutes);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 const dist = path.join(__dirname, '../client/dist');
-app.use(express.static(dist));
+app.use(express.static(dist, {
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
 app.use((req, res) => res.sendFile(path.join(dist, 'index.html')));
 
 // errors (including bad JSON) always come back as JSON

@@ -128,4 +128,4 @@ function getState() {
   return { gameNo: state.gameNo, innings: state.innings, legalBalls: state.legalBalls };
 }
 
-module.exports = { start, tick, restart, getState, MATCH_ID, TEAMS, MAX_OVERS };
+module.exports = { start, tick, restart, getState, MATCH_ID, TEAMS, MAX_OVERS, SQUADS };

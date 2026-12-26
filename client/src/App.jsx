@@ -206,14 +206,48 @@ function Ask() {
   const [q, setQ] = useState('');
   const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
-  async function submit(e) {
-    e.preventDefault();
-    if (!q.trim()) return;
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState('');
+  const Recognition = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
+
+  async function ask(text, speak) {
+    if (!text.trim()) return;
     setBusy(true);
-    try { setAnswer((await api('/matches/demo/ask', { method: 'POST', body: { question: q } })).answer); }
-    catch (err) { setAnswer(err.message); }
-    finally { setBusy(false); }
+    try {
+      const a = (await api('/matches/demo/ask', { method: 'POST', body: { question: text } })).answer;
+      setAnswer(a);
+      if (speak && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(a));
+      }
+    } catch (err) {
+      setAnswer(err.message);
+    } finally {
+      setBusy(false);
+    }
   }
+
+  function submit(e) {
+    e.preventDefault();
+    ask(q, false);
+  }
+
+  function listen() {
+    const r = new Recognition();
+    r.lang = 'en-IN';
+    r.interimResults = false;
+    r.onstart = () => { setListening(true); setVoiceNote('Listening… ask your question.'); };
+    r.onerror = (e) => setVoiceNote(e.error === 'not-allowed' ? 'Microphone permission was denied.' : 'I could not hear you. Please try again.');
+    r.onend = () => setListening(false);
+    r.onresult = (e) => {
+      const t = e.results[0][0].transcript;
+      setQ(t);
+      setVoiceNote(`Heard: "${t}"`);
+      ask(t, true);
+    };
+    r.start();
+  }
+
   return (
     <section className="card">
       <h2>Ask the match</h2>
@@ -223,7 +257,14 @@ function Ask() {
           <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} />
         </label>
         <button disabled={busy}>{busy ? 'Thinking…' : 'Ask'}</button>
+        {Recognition && (
+          <button type="button" onClick={listen} disabled={busy || listening} aria-label="Ask with your voice">
+            {listening ? 'Listening…' : '🎤 Speak'}
+          </button>
+        )}
       </form>
+      {!Recognition && <p className="muted">Voice questions need a browser with speech recognition, such as Chrome.</p>}
+      <p className="muted" aria-live="polite">{voiceNote}</p>
       <p aria-live="polite">{answer}</p>
     </section>
   );
@@ -238,6 +279,17 @@ export default function App() {
   const [loadError, setLoadError] = useState('');
   const [tick, setTick] = useState(0);
   const lastSeq = useRef(0);
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+      const on = () => setOnline(true);
+      const off = () => setOnline(false);
+      window.addEventListener('online', on);
+      window.addEventListener('offline', off);
+      return () => {
+        window.removeEventListener('online', on);
+        window.removeEventListener('offline', off);
+      };
+    }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -298,6 +350,7 @@ export default function App() {
         <h1>Krikbuzz Live</h1>
         {session && <div className="row"><span>{session.user.name}</span><button className="link" onClick={logout}>Log out</button></div>}
       </header>
+      {!online && <p className="error" role="status">You are offline. Showing the last saved scorecard.</p>}
       {loadError && <p className="error" role="alert">{loadError}</p>}
       {!ready && !loadError && <p>Loading match…</p>}
       {ready && (
